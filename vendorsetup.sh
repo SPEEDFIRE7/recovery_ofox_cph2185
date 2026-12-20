@@ -28,7 +28,6 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
     # Device identifiers
     export FOX_TARGET_DEVICES="CPH2185,cph2185,OP4E5D"
     export TARGET_DEVICE_ALT="CPH2185,cph2185,OP4E5D"
-    export OF_TARGET_DEVICES="CPH2185,cph2185,OP4E5D"
 
     # Recovery / dynamic partition paths (confirm logical names via lpdump)
     export FOX_RECOVERY_INSTALL_PARTITION="/dev/block/platform/bootdevice/by-name/recovery"
