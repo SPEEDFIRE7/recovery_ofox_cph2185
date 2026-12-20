@@ -1,0 +1,44 @@
+#!/system/bin/sh
+# Optional volume-key flashlight controller for Oppo A15 (CPH2185).
+# Volume UP = ON | Volume DOWN = OFF | Double-tap POWER (<= 1s) = EXIT.
+# Uses the running /system/bin/flashlightd daemon.
+
+DAEMON="/system/bin/flashlightd"
+EVENT_DEVICE="/dev/input/event1"
+
+[ -x "$DAEMON" ] || DAEMON="/sbin/flashlightd"
+[ -x "$DAEMON" ] || exit 1
+[ -r "$EVENT_DEVICE" ] || exit 1
+
+GETEVENT="$(command -v getevent 2>/dev/null || true)"
+if [ -z "$GETEVENT" ] && [ -x /system/bin/getevent ]; then
+    GETEVENT="/system/bin/getevent"
+fi
+AWK="$(command -v awk 2>/dev/null || true)"
+[ -n "$GETEVENT" ] && [ -n "$AWK" ] || exit 1
+
+# Ensure daemon socket exists (start only if not already running).
+if [ ! -S /tmp/flashlightd.sock ]; then
+    "$DAEMON" daemon >/dev/null 2>&1 &
+    sleep 1
+fi
+
+"$GETEVENT" -lt "$EVENT_DEVICE" 2>/dev/null | "$AWK" '
+  $3 == "EV_KEY" && $4 == "KEY_VOLUMEUP" && $5 == "DOWN" { print "ON"; fflush(); next }
+  $3 == "EV_KEY" && $4 == "KEY_VOLUMEDOWN" && $5 == "DOWN" { print "OFF"; fflush(); next }
+  $3 == "EV_KEY" && $4 == "KEY_POWER" && $5 == "DOWN" {
+    t=$2; gsub(/[\[\]]/, "", t)
+    if (last_power != "" && (t-last_power) >= 0 && (t-last_power) <= 1.0) {
+      print "EXIT"; fflush(); exit
+    }
+    last_power=t
+  }
+' | while IFS= read -r action; do
+    case "$action" in
+        ON)   "$DAEMON" on  >/dev/null 2>&1 || true ;;
+        OFF)  "$DAEMON" off >/dev/null 2>&1 || true ;;
+        EXIT) break ;;
+    esac
+done
+
+exit 0

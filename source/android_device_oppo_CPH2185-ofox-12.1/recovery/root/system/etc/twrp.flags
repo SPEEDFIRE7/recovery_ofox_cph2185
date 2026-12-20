@@ -1,0 +1,23 @@
+# mount point    fstype    device                       device2               flags
+/recovery        emmc      /dev/block/platform/bootdevice/by-name/recovery      flags=backup=1;flashimg=1
+/boot            emmc      /dev/block/platform/bootdevice/by-name/boot          flags=backup=1;flashimg=1
+/super           emmc      /dev/block/platform/bootdevice/by-name/super         flags=display="Super";backup=1;flashimg=1
+/cache           ext4      /dev/block/platform/bootdevice/by-name/cache
+/dtbo            emmc      /dev/block/platform/bootdevice/by-name/dtbo          flags=backup=1;flashimg=1
+/vbmeta          emmc      /dev/block/platform/bootdevice/by-name/vbmeta        flags=backup=1;flashimg=1;display="VBMeta"
+/vbmeta_system   emmc      /dev/block/platform/bootdevice/by-name/vbmeta_system flags=backup=1;flashimg=1;display="VBMeta System"
+/vbmeta_vendor   emmc      /dev/block/platform/bootdevice/by-name/vbmeta_vendor flags=backup=1;flashimg=1;display="VBMeta Vendor"
+/metadata        ext4      /dev/block/platform/bootdevice/by-name/md_udc        flags=display="Metadata"
+
+# IMEI and modem related
+# below four partitions are ext4, but we are using only for backup so emmc
+/protect_f       emmc      /dev/block/platform/bootdevice/by-name/protect1      flags=backup=1;display="Protect_F"
+/protect_s       emmc      /dev/block/platform/bootdevice/by-name/protect2      flags=backup=1;display="Protect_S"
+/nvdata          emmc      /dev/block/platform/bootdevice/by-name/nvdata        flags=backup=1;display="NVData"
+/nvcfg           emmc      /dev/block/platform/bootdevice/by-name/nvcfg         flags=backup=1;display="NVCfg"
+/nvram           emmc      /dev/block/platform/bootdevice/by-name/nvram         flags=backup=1;display="NVRam"
+/proinfo         emmc      /dev/block/platform/bootdevice/by-name/proinfo       flags=backup=1;display="ProInfo"
+
+# Removable storage
+/external_sd     auto      /dev/block/mmcblk1p1         /dev/block/mmcblk1      flags=display="MicroSD";storage;wipeingui;removable
+/usb-otg         auto      /dev/block/sda1              /dev/block/sda          flags=display="USB-OTG";storage;wipeingui;removable
