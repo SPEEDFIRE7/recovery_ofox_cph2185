@@ -36,10 +36,6 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
     export FOX_RECOVERY_BOOT_PARTITION="/dev/block/platform/bootdevice/by-name/boot"
 
     # Display (720x1600 waterdrop notch)
-    export OF_SCREEN_H=1600
-    export OF_STATUS_H=80
-    export OF_STATUS_INDENT_LEFT=48
-    export OF_STATUS_INDENT_RIGHT=48
     export OF_HIDE_NOTCH=1
     export OF_CLOCK_POS=1
     export OF_ALLOW_DISABLE_NAVBAR=0
