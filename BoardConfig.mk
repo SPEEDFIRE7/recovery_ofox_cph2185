@@ -90,9 +90,6 @@ BOARD_SUPPRESS_SECURE_ERASE := true
 BOARD_USES_METADATA_PARTITION := true
 BOARD_ROOT_EXTRA_FOLDERS += metadata
 
-# --- AVB (disabled check for custom recovery flashing) ---
-BOARD_AVB_ENABLE := true
-BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3
 
 # --- Recovery / TWRP / OrangeFox Settings ---
 TW_DEVICE_VERSION := OrangeFox-CPH2185
