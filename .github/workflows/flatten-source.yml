@@ -1,0 +1,31 @@
+name: Flatten device source
+on:
+  push:
+    paths:
+      - '.github/workflows/flatten-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  flatten:
+    runs-on: namespace-profile-speed
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move source to root
+        run: |
+          set -euo pipefail
+          dir=source/android_device_oppo_CPH2185-ofox-12.1
+          test -d "$dir"
+          shopt -s dotglob nullglob
+          files=("$dir"/*)
+          for f in "${files[@]}"; do
+            name=$(basename "$f")
+            if [[ -e "$name" || -L "$name" ]]; then
+              echo "Conflict: $name"; exit 1
+            fi
+          done
+          for f in "${files[@]}"; do git mv "$f" .; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Move device tree to repository root"
+          git push origin "HEAD:$GITHUB_REF_NAME"
