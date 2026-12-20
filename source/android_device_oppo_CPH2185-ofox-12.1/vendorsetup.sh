@@ -77,7 +77,7 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
     export OF_QUICK_BACKUP_LIST="/boot;/data;/super;"
 
     # Maintainer / build branding
-    export OF_MAINTAINER="CPH2185"
+    export OF_MAINTAINER="SPEEDFIRE"
     export FOX_BUILD_TYPE="Unofficial"
     export FOX_VARIANT="dynamic-fl"
 
