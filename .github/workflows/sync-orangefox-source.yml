@@ -1,0 +1,57 @@
+name: Sync OrangeFox source to new branch
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: New branch for source archive index
+        required: true
+        default: ofox-source-12.1-v2
+      manifest:
+        description: OrangeFox manifest branch
+        required: true
+        default: "12.1"
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NEW_BRANCH: ${{ inputs.branch }}
+      MANIFEST: ${{ inputs.manifest }}
+    steps:
+      - name: Create new branch
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$NEW_BRANCH"
+          case "$MANIFEST" in 12.1|11.0) ;; *) exit 1;; esac
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/heads/$NEW_BRANCH" -f "sha=$GITHUB_SHA"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl zstd python3
+      - name: Sync OrangeFox
+        run: |
+          set -euo pipefail
+          git clone https://gitlab.com/OrangeFox/sync.git "$RUNNER_TEMP/sync"
+          cd "$RUNNER_TEMP/sync"
+          ./orangefox_sync.sh --branch "$MANIFEST" --path "$GITHUB_WORKSPACE/fox"
+      - name: Archive source
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          tar -I 'zstd -T0 -3' -cf fox.tar.zst fox
+          split -b 1900m -d -a 3 fox.tar.zst fox.tar.zst.part
+          sha256sum fox.tar.zst.part* > SHA256SUMS
+      - name: Upload source release
+        run: |
+          set -euo pipefail
+          TAG="ofx-source-${GITHUB_RUN_ID}"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$NEW_BRANCH" --prerelease --title "OrangeFox source $MANIFEST" --notes "Source archive parts for $NEW_BRANCH. Concatenate parts in order and extract with zstd."
+          gh release upload "$TAG" fox.tar.zst.part* SHA256SUMS --repo "$GITHUB_REPOSITORY"
+      - name: Save archive index on new branch
+        run: |
+          set -euo pipefail
+          printf 'OrangeFox %s source archive\n\nRelease: https://github.com/%s/releases/tag/ofx-source-%s\n' "$MANIFEST" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > SOURCE.md
+          gh api "repos/$GITHUB_REPOSITORY/contents/SOURCE.md" -X PUT -f message="Add OrangeFox source archive index" -f branch="$NEW_BRANCH" -f content="$(base64 -w0 SOURCE.md)"
