@@ -1,0 +1,77 @@
+name: Import ZIP from Pixeldrain
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Pixeldrain file URL
+        required: true
+        default: https://pixeldrain.com/u/eEVWTCGJ
+      branch:
+        description: New destination branch
+        required: true
+        default: fox-source-import
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      URL: ${{ inputs.url }}
+      BRANCH: ${{ inputs.branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$BRANCH"
+          test "$BRANCH" != main
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" >/dev/null 2>&1; then
+            echo "Branch already exists; choose a new branch." >&2
+            exit 1
+          fi
+          [[ "$URL" =~ ^https://pixeldrain\.com/u/([a-zA-Z0-9]+)$ ]] || { echo "Invalid Pixeldrain URL"; exit 1; }
+          id="${BASH_REMATCH[1]}"
+          curl -fL --retry 4 "https://pixeldrain.com/api/file/$id" -o "$RUNNER_TEMP/source.zip"
+          unzip -tq "$RUNNER_TEMP/source.zip"
+      - name: Extract source at repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/import"
+          python3 - <<'PY'
+          import os, zipfile, pathlib, stat
+          base=pathlib.Path(os.environ['RUNNER_TEMP'])/'import'
+          with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'source.zip') as z:
+              for i in z.infolist():
+                  p=pathlib.PurePosixPath(i.filename)
+                  if p.is_absolute() or '..' in p.parts or '.git' in p.parts or stat.S_ISLNK(i.external_attr >> 16):
+                      raise SystemExit('Unsafe archive entry: '+i.filename)
+              z.extractall(base)
+          PY
+          cd "$RUNNER_TEMP/import"
+          shopt -s dotglob nullglob
+          entries=(*)
+          if [ "${#entries[@]}" -eq 1 ] && [ -d "${entries[0]}" ]; then
+            cd "${entries[0]}"
+          fi
+          pwd > "$RUNNER_TEMP/source-root"
+          find . -maxdepth 2 -type f | head -80 || true
+      - name: Publish new branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(cat "$RUNNER_TEMP/source-root")"
+          if find . -type f -size +100M -print -quit | grep -q .; then
+            echo "Archive contains files exceeding GitHub's 100 MiB Git limit." >&2
+            exit 1
+          fi
+          git init -b "$BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f .
+          git commit -m "Import source from Pixeldrain"
+          gh auth setup-git
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git push origin "HEAD:refs/heads/$BRANCH"
