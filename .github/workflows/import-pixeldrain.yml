@@ -43,12 +43,28 @@ jobs:
           python3 - <<'PY'
           import os, zipfile, pathlib, stat
           base=pathlib.Path(os.environ['RUNNER_TEMP'])/'import'
+          links=[]
           with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'source.zip') as z:
               for i in z.infolist():
                   p=pathlib.PurePosixPath(i.filename)
-                  if p.is_absolute() or '..' in p.parts or '.git' in p.parts or stat.S_ISLNK(i.external_attr >> 16):
+                  if p.is_absolute() or '..' in p.parts or '.git' in p.parts or not p.parts:
                       raise SystemExit('Unsafe archive entry: '+i.filename)
-              z.extractall(base)
+                  if stat.S_ISLNK(i.external_attr >> 16):
+                      links.append((p, z.read(i).decode('utf-8')))
+                  else:
+                      z.extract(i, base)
+                      if not i.is_dir() and (i.external_attr >> 16) & 0o111:
+                          os.chmod(base.joinpath(*p.parts), 0o755)
+          linkpaths={p for p, _ in links}
+          for p, target in links:
+              if any(parent in linkpaths for parent in p.parents):
+                  raise SystemExit('Nested symlink: '+str(p))
+              dest=base.joinpath(*p.parts)
+              if dest.exists() or dest.is_symlink():
+                  raise SystemExit('Conflicting symlink: '+str(p))
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              os.symlink(target, dest)
+              print('Restored symlink:', p)
           PY
           cd "$RUNNER_TEMP/import"
           shopt -s dotglob nullglob
